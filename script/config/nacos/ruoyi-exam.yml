@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    dynamic:
+      # 设置默认的数据源或者数据源组,默认值即为 master
+      primary: master
+      datasource:
+        # 与系统模块共用的统一库(ry-cloud)
+        master:
+          type: ${spring.datasource.type}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: ${datasource.master.url}
+          username: ${datasource.master.username}
+          password: ${datasource.master.password}
+
+# RabbitMQ 连接配置复用 application-common.yml 中的 spring.rabbitmq
+# 如需单独覆盖，可在此处补充 spring.rabbitmq 配置
+
+# xxl-job 执行器配置
+xxl:
+  job:
+    admin:
+      # 本机 xxl-job-admin 调度中心地址
+      addresses: http://127.0.0.1:9080
+    # 调度中心与执行器通信令牌，本机调度中心未开启令牌
+    accessToken: ""
+    executor:
+      # 执行器应用名，用于在调度中心自动注册
+      appname: ruoyi-exam-executor
+      address: ""
+      ip: ""
+      # 执行器端口，避免与已有服务冲突
+      port: 19999
+      logpath: ./logs/xxl-job/ruoyi-exam
+      logretentiondays: 30
