@@ -69,6 +69,19 @@ fi
 
 echo "==> [3/4] 初始化业务角色/演示账号/Nacos 命名空间"
 run_mysql < script/sql/exam-init.sql
+# prd 参考实现：存在考试业务 SQL 时一并初始化业务表、菜单权限与演示数据（main 基座分支无这些文件会自动跳过）
+if [ -f script/sql/exam-schema.sql ]; then
+  echo "    创建考试业务表 script/sql/exam-schema.sql ..."
+  run_mysql < script/sql/exam-schema.sql
+  echo "    初始化考试菜单与权限 script/sql/exam-menu.sql ..."
+  run_mysql < script/sql/exam-menu.sql
+  if [ "$(run_mysql -N -e "SELECT COUNT(*) FROM \`ry-cloud\`.exam_paper")" = "0" ]; then
+    echo "    导入考试演示数据 script/sql/exam-demo.sql ..."
+    run_mysql < script/sql/exam-demo.sql
+  else
+    echo "    已存在考试业务数据，跳过演示数据导入（如需重装演示数据请使用 --reset）"
+  fi
+fi
 if [ "$(run_mysql -N -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = 'nacos'")" = "1" ]; then
   run_mysql < script/sql/nacos-namespace.sql
 else

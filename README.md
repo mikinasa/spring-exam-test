@@ -1,6 +1,10 @@
-# 在线考试系统（Java 实训项目基座）
+# 在线考试系统（Java 实训项目）
 
-基于 **RuoYi-Cloud-Plus 2.6.2 + plus-ui v5.6.2-v2.6.2** 裁剪搭建的微服务项目基座，供 Java 实训使用。
+基于 **RuoYi-Cloud-Plus 2.6.2 + plus-ui v5.6.2-v2.6.2** 裁剪搭建的微服务项目，供 Java 实训使用。
+
+> **分支说明**
+> - `main`：学员实训基座，仅保留系统管理、认证网关与中间件接入示例，考试业务由学员自行开发；
+> - `prd`（当前分支）：完整参考实现，包含题库、组卷、在线考试、补考、成绩查询的前后端代码、建表/菜单/演示数据 SQL，以及 Redis、RabbitMQ、xxl-job 落地代码，供学员演示与对照学习。
 
 ## 技术栈
 
@@ -10,15 +14,19 @@
 | 中间件 | MySQL 8、Redis、Nacos、RabbitMQ、xxl-job |
 | 前端 | Vue 3、TypeScript、Element Plus、Vite、Pinia |
 
-## 当前已完成范围
+## 当前已完成范围（prd 完整参考实现）
 
 - **系统管理可用**：用户、角色、菜单、部门、岗位、字典、参数、通知公告、操作日志、登录日志等（若依自带）。
 - **认证与网关可用**：登录、权限校验、网关路由（`/auth/**`、`/system/**`、`/monitor/**`、`/exam/**`）。
-- **exam 业务模块（`ruoyi-modules/ruoyi-exam`）仅包含技术接入示例**，业务留给学员开发：
-  - `HealthController`：健康检查 `GET /health`（网关访问 `/exam/health`）
-  - RabbitMQ 示例：`ExamRabbitConfig`、`ExamMessageProducer`、`ExamMessageListener`
-  - xxl-job 示例：`XxlJobConfig`、`ExamRetakeTimeoutJob`（`examRetakeTimeoutHandler` 占位）
-- **系统表与考试业务表统一使用 `ry-cloud` 库**；当前只有若依系统表，题库、组卷、在线考试等 `exam_*` 业务表结构与功能由学员按设计文档自行设计实现。
+- **题库管理（出题人）**：题目列表、筛选、分页、新增/编辑/删除；支持单选、多选、判断三种题型及选项与答案校验；被试卷引用的题目禁止删除。
+- **考试与组卷管理（老师）**：试卷列表、手动组卷、随机组卷、草稿/发布/结束状态流转、发布校验、删除草稿、按自己试卷查询学生成绩。
+- **学生在线考试**：我的考试列表与倒计时、开始考试/补考、作答保存与刷新恢复、交卷判分、成绩详情（首考与补考双轮明细、答案与解析）。
+- **补考与缺考规则**：首考不及格进入待补考（3 小时窗口、仅 1 次补考、同卷）；补考及格/不及格/缺考、首次未考缺考判定。
+- **Redis / RabbitMQ / xxl-job**：
+  - Redis 5 号库：开始/交卷分布式锁、作答进度 Hash 缓存（交卷后清理）、MQ 消费幂等标记；
+  - RabbitMQ：交卷事务提交后发送结果消息，消费幂等写入 `exam_result_log` 流水；
+  - xxl-job：`examTimeoutAutoSubmitHandler`（超时自动交卷）、`examRetakeTimeoutHandler`（结束到期试卷、补考超时缺考、首次未考缺考）。
+- **统一库 `ry-cloud`**：若依系统表与 `exam_question`、`exam_paper`、`exam_paper_question`、`exam_record`、`exam_answer`、`exam_result_log` 6 张考试业务表同库；`prd` 分支同时提供建表、菜单权限与演示数据 SQL。
 
 业务功能需求见 [docs/需求文档.md](docs/需求文档.md)，技术实现与业务逻辑设计见 [docs/设计文档.md](docs/设计文档.md)。
 
@@ -32,7 +40,7 @@ spring-exam-test/
 ├── ruoyi-common/          # 公共模块
 ├── ruoyi-modules/
 │   ├── ruoyi-system/      # 系统管理服务(9201)
-│   └── ruoyi-exam/        # 考试业务模块(9206，骨架)
+│   └── ruoyi-exam/        # 考试业务模块(9206，prd 分支含完整参考实现)
 ├── ui/                    # 前端 plus-ui (Vue3 + ElementPlus)
 ├── script/
 │   ├── config/nacos/      # Nacos 配置文件(dev 命名空间)
@@ -71,7 +79,9 @@ spring-exam-test/
 bash script/init-local.sh
 ```
 
-脚本会依次完成：检查 MySQL 连接 → 首次导入 `ry-cloud.sql`（已存在则跳过）→ 执行 `exam-init.sql` → 创建 Nacos `dev` 命名空间 → 发布 `script/config/nacos/*.yml` 到 Nacos。
+脚本会依次完成：检查 MySQL 连接 → 首次导入 `ry-cloud.sql`（已存在则跳过）→ 执行 `exam-init.sql` → 在 `prd` 分支自动创建考试业务表、初始化考试菜单权限并导入演示数据 → 创建 Nacos `dev` 命名空间 → 发布 `script/config/nacos/*.yml` 到 Nacos。
+
+> `prd` 分支比 `main` 多出 `script/sql/exam-schema.sql`、`exam-menu.sql`、`exam-demo.sql` 三个 SQL；`init-local.sh` 会检测到这些文件并执行。若已存在考试业务数据则跳过演示数据导入，使用 `bash script/init-local.sh --reset --skip-nacos` 可重新初始化全套演示数据。
 
 可选参数：
 
@@ -88,6 +98,10 @@ bash script/init-local.sh --skip-nacos   # 只初始化数据库，不发布 Nac
 # 1) 初始化基础数据（也可在项目根目录执行 mysql ... < script/sql/init-all.sql）
 mysql -h127.0.0.1 -uroot -petoak --default-character-set=utf8mb4 < script/sql/ry-cloud.sql
 mysql -h127.0.0.1 -uroot -petoak --default-character-set=utf8mb4 < script/sql/exam-init.sql
+# prd 分支：考试业务表、菜单权限、演示数据
+mysql -h127.0.0.1 -uroot -petoak --default-character-set=utf8mb4 < script/sql/exam-schema.sql
+mysql -h127.0.0.1 -uroot -petoak --default-character-set=utf8mb4 < script/sql/exam-menu.sql
+mysql -h127.0.0.1 -uroot -petoak --default-character-set=utf8mb4 < script/sql/exam-demo.sql
 mysql -h127.0.0.1 -uroot -petoak --default-character-set=utf8mb4 < script/sql/nacos-namespace.sql
 
 # 2) 发布 Nacos 配置到 dev 命名空间
@@ -96,9 +110,11 @@ bash script/nacos/publish-config.sh
 
 - `ry-cloud.sql`：若依系统表与基础数据（首次初始化用）
 - `exam-init.sql`：在 `ry-cloud` 库中初始化 **出题人/老师/学生** 角色与演示账号，清理已裁剪模块的菜单（可重复执行）
+- `exam-schema.sql`（prd 新增）：在 `ry-cloud` 库创建 6 张 `exam_*` 业务表（可重复执行）
+- `exam-menu.sql`（prd 新增）：初始化「在线考试」目录及题库、考试列表、成绩查询、我的考试、答题页、成绩详情菜单与角色授权（可重复执行）
+- `exam-demo.sql`（prd 新增）：预置 14 道题目、3 份不同状态试卷、3 条演示考试记录及作答/结果流水，便于直接演示
 - `nacos-namespace.sql`：在本机 Nacos 中创建 `dev` 命名空间（可重复执行）
-- `init-all.sql`：上述 3 个 SQL 的 MySQL 客户端入口（`SOURCE` 方式，必须在项目根目录执行，仅首次初始化使用）
-- 考试业务表（`exam_*`，题库、试卷、考试记录等）不在初始化脚本中，与系统表同处 `ry-cloud` 库，按 [设计文档](docs/设计文档.md) 由学员自行建表
+- `init-all.sql`：上述 SQL 的 MySQL 客户端入口（`SOURCE` 方式，必须在项目根目录执行，仅首次初始化使用）
 
 ### 3. 编译后端
 
@@ -137,8 +153,27 @@ npm run dev
 | teacher01 | admin123 | 老师 |
 | student01 / student02 | admin123 | 学生 |
 
-> 出题人/老师/学生角色暂无菜单，菜单与按钮权限由学员在开发对应功能时配置。
+> `prd` 分支已为出题人/老师/学生配置对应菜单与按钮权限（`exam-menu.sql`）；`main` 分支基座不含考试菜单，需学员自行配置。
 > 本地开发环境已在 `ruoyi-auth.yml` 中关闭验证码（`captcha.enabled: false`）。
+
+**演示数据说明（`exam-demo.sql`）**：
+
+- 题库 14 道：单选 6 道、多选 4 道、判断 4 道；
+- 试卷 3 份：`Java 基础阶段测试`（已发布，进行中可考）、`Java 面向对象与集合专项练习（草稿）`（草稿）、`Java 基础阶段测验（已结束）`（已结束）；
+- 考试记录 3 条：`student02` 在已发布试卷首考 50 分待补考（补考截止时间为导库时刻 +160 分钟，便于直接演示补考流程）；`student01` 在已结束试卷 80 分通过；`student02` 在已结束试卷首考 50 分后补考超时缺考（最终 0 分）。
+
+### 7. xxl-job 任务配置
+
+执行器 `ruoyi-exam-executor` 启动 `ruoyi-exam` 后会自动注册到本机调度中心（`http://127.0.0.1:9080`，执行器地址 `http://<本机IP>:19999/`）。
+
+在调度中心「任务管理」中，选择执行器 `ruoyi-exam-executor` 创建两条 BEAN 类型任务，调度类型 Cron、表达式 `0 * * * * ?`（每分钟执行），运行模式 BEAN，路由策略「第一个」，阻塞策略「单机串行」：
+
+| 任务说明 | JobHandler | 参数 | 作用 |
+| --- | --- | --- | --- |
+| 考试超时自动交卷 | `examTimeoutAutoSubmitHandler` | 空 | 扫描作答截止时间已过的 `IN_PROGRESS` / `RETAKE_IN_PROGRESS` 记录，自动判分交卷 |
+| 补考超时与缺考判定 | `examRetakeTimeoutHandler` | 空 | 结束到期试卷、补考超时未参加判缺考、已结束试卷首次未考判缺考 |
+
+> 两条任务均支持重复执行（幂等）。本机已配置并验证通过；换到其他机器时按上表在调度中心手动创建即可，无需重启后端。
 
 ## 技术接入已验证项
 

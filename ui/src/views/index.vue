@@ -9,10 +9,10 @@
           * 后端：JDK 17、Spring Boot、Spring Cloud、MyBatis-Plus、Dubbo<br />
           * 中间件：MySQL、Redis、Nacos、RabbitMQ、xxl-job<br />
           * 前端：Vue3、TypeScript、Element Plus、Vite<br />
-          * 业务模块：ruoyi-exam（题库、组卷、在线考试由学员完成）<br />
+          * 业务模块：ruoyi-exam（题库、组卷、在线考试、补考与成绩查询）<br />
           * 系统管理：用户、角色、菜单、部门、字典、日志等<br />
         </p>
-        <p><b>当前阶段：</b><span>业务框架已就绪，等待学员开发业务功能</span></p>
+        <p><b>当前阶段：</b><span>prd 完整参考实现，题库、组卷、考试、补考、成绩与中间件已全部实现</span></p>
       </el-col>
 
       <el-col :sm="24" :lg="12" style="padding-left: 20px">
